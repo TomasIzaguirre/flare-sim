@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Flare Sim Pro — v23</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div id="hint-bar">🖱 Arrastrar → GIRAR &nbsp;|&nbsp; Rueda → ZOOM</div>
+<button id="theme-btn" onclick="toggleTheme()">☀ Modo Claro</button>
+
+<!-- ══════════════════ LEFT PANEL ══════════════════════ -->
+<div id="left-panel">
+  <div id="panel-header">
+    <div class="app-name">Flare Sim</div>
+    <div class="app-ver">API 521 PRO · v23 · Radiación Térmica</div>
+  </div>
+
+  <div id="panel-tabs">
+    <button class="ptab active" onclick="showTab('params')">Parámetros</button>
+    <button class="ptab" onclick="showTab('cases')">Casos</button>
+    <button class="ptab" onclick="showTab('analysis')">Análisis</button>
+  </div>
+
+  <!-- TAB: PARAMS -->
+  <div id="tab-params" class="tab-content" style="display:flex;flex-direction:column;flex:1;overflow:hidden">
+    <div id="panel-body">
+
+      <div class="sec">
+        <div class="sec-hd">Gas</div>
+        <div class="ctrl">
+          <select id="s-gas" onchange="onGasChange()">
+            <option value="ng" selected>Gas Natural (típico)</option>
+            <option value="h2">Hidrógeno (H₂)</option>
+            <option value="propane">Propano (C₃H₈)</option>
+            <option value="refinery">Gas de Refinería</option>
+            <option value="h2s">Gas Ácido (H₂S rico)</option>
+            <option value="custom">── Personalizado ──</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-lbl"><span class="ctrl-lbl-txt">Peso Molecular</span><span class="ctrl-val" id="v-mw">18.0 g/mol</span></div>
+          <input type="range" id="r-mw" min="2" max="60" value="18" step="0.5">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-lbl"><span class="ctrl-lbl-txt">LHV</span><span class="ctrl-val" id="v-lhv">13500 kWh/t</span></div>
+          <input type="range" id="r-lhv" min="3000" max="16000" value="13500" step="100">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-lbl"><span class="ctrl-lbl-txt">Fracción Radiante F</span><span class="ctrl-val" id="v-f">0.20</span></div>
+          <input type="range" id="r-f" min="0.05" max="0.55" value="0.20" step="0.01">
+          <div class="hint"><b>Típicos:</b> H₂≈0.10 · Gas natural≈0.20 · Propano≈0.30 · Refinería≈0.35</div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-hd">Stack</div>
+        <div class="ctrl">
+          <div class="ctrl-lbl"><span class="ctrl-lbl-txt">Altura Stack</span><span class="ctrl-val" id="v-h">60 m</span></div>
+          <input type="range" id="r-h" min="10" max="200" value="60" step="1">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-lbl"><span class="ctrl-lbl-txt">Diámetro Tip</span><span class="ctrl-val" id="v-d">0.80 m</span></div>
+          <input type="range" id="r-d" min="0.1" max="3.0" value="0.8" step="0.05">
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-hd">Proceso</div>
+        <div class="ctrl">
+          <div class="ctrl-lbl"><span class="ctrl-lbl-txt">Caudal Gas</span><span class="ctrl-val" id="v-fl">40 t/h</span></div>
+          <input type="range" id="r-fl" min="1" max="500" value="40" step="1">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-lbl"><span class="ctrl-lbl-txt">Temp. Proceso (T)</span><span class="ctrl-val" id="v-T">288 K</span></div>
+          <input type="range" id="r-T" min="200" max="600" value="288" step="1">
+          <div class="hint">Temperatura real del gas en el tip. Gas ideal = 288K (15°C)</div>
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-lbl"><span class="ctrl-lbl-txt">Factor Z (compresib.)</span><span class="ctrl-val" id="v-Z">1.00</span></div>
+          <input type="range" id="r-Z" min="0.50" max="1.00" value="1.00" step="0.01">
+          <div class="hint">Gas ideal = 1.00. Gas real típico: 0.75–0.95</div>
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-lbl"><span class="ctrl-lbl-txt">Humedad Relativa</span><span class="ctrl-val" id="v-hum">70 %</span></div>
+          <input type="range" id="r-hum" min="10" max="100" value="70" step="5">
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-hd">Modelo de Llama</div>
+        <select id="s-model" onchange="onModelChange()">
+          <option value="chamberlain" selected>Chamberlain (1987) — jet flames</option>
+          <option value="api521">API 521 Annex C — normativo</option>
+        </select>
+        <div class="hint" id="model-hint-ch">
+          <b>Chamberlain (1987):</b> Calibrado con datos experimentales de BP para jet flames industriales. Recomendado para Mach > 0.2.
+        </div>
+        <div class="hint" id="model-hint-api" style="display:none">
+          <b>API 521 Annex C:</b> Método normativo de referencia. Usa Brzustowski para Lf y la Tabla C.1 para distorsión por viento.
+        </div>
+        <div id="model-warn" style="display:none;margin-top:6px" class="hint" ></div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-hd">Viento</div>
+        <div class="ctrl">
+          <div class="ctrl-lbl"><span class="ctrl-lbl-txt">Velocidad</span><span class="ctrl-val" id="v-ws">5.0 m/s</span></div>
+          <input type="range" id="r-ws" min="0" max="30" value="5" step="0.5">
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-lbl"><span class="ctrl-lbl-txt">Dirección</span><span class="ctrl-val" id="v-wd">0° (N)</span></div>
+          <input type="range" id="r-wd" min="0" max="359" value="0" step="1">
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-hd">Receptores</div>
+        <div class="hint" style="margin-bottom:8px">Puntos de interés para verificación API 521 (sala de control, límite de batería, etc.)</div>
+        <div class="rec-inputs">
+          <input type="text" id="ri-name" placeholder="Nombre receptor" maxlength="22">
+          <input type="number" id="ri-x" placeholder="X (m)" value="80" step="5">
+          <input type="number" id="ri-z" placeholder="Z (m)" value="0" step="5">
+        </div>
+        <button class="btn btn-ghost" onclick="addReceptor()">＋ Agregar Receptor</button>
+        <div id="rec-list" style="margin-top:8px"></div>
+        <button class="btn btn-red" onclick="clearReceptors()" style="margin-top:4px">✕ Borrar Receptores</button>
+      </div>
+
+      <div class="sec">
+        <div class="sec-hd">Herramientas</div>
+        <button class="btn btn-green" onclick="openInverse()">🎯 Diseño Inverso</button>
+        <button class="btn btn-ghost"  onclick="openSensitivity()">📈 Análisis de Sensibilidad</button>
+        <button class="btn btn-accent" onclick="generateReport()" style="margin-top:10px">📄 Exportar PDF</button>
+        <div class="btn-row">
+          <button class="btn btn-ghost" onclick="exportJSON()">⬇ Export JSON</button>
+          <button class="btn btn-ghost" onclick="importJSON()">⬆ Import JSON</button>
+        </div>
+        <input type="file" id="json-import" accept=".json" style="display:none" onchange="handleImport(event)">
+      </div>
+
+    </div>
+  </div>
+
+  <!-- TAB: CASOS -->
+  <div id="tab-cases" class="tab-content" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+    <div style="overflow-y:auto;flex:1;padding:14px 18px">
+      <div class="sec">
+        <div class="sec-hd">Casos Guardados</div>
+        <button class="btn btn-ghost" onclick="saveCase()">💾 Guardar Caso Actual</button>
+        <div id="case-list" style="margin-top:10px"></div>
+        <button class="btn btn-red" onclick="clearCases()" style="margin-top:4px">🗑 Borrar Todos</button>
+      </div>
+      <div class="sec">
+        <div class="sec-hd">Comparación</div>
+        <div id="compare-wrap">
+          <div class="no-cases" style="font-size:.68rem;color:var(--dim);font-family:var(--font-mono)">Guardá al menos 2 casos para comparar.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: ANÁLISIS -->
+  <div id="tab-analysis" class="tab-content" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+    <div style="overflow-y:auto;flex:1;padding:14px 18px">
+      <div class="sec">
+        <div class="sec-hd">Semáforo de Cumplimiento</div>
+        <div id="compliance-panel">
+          <div class="comp-row"><span class="comp-label">Exp. Continua (1.9 kW/m²)</span><span class="comp-badge" id="cb-19">—</span></div>
+          <div class="comp-row"><span class="comp-label">Exp. Limitada (2.7 kW/m²)</span><span class="comp-badge" id="cb-27">—</span></div>
+          <div class="comp-row"><span class="comp-label">Límite Personal (4.75 kW/m²)</span><span class="comp-badge" id="cb-475">—</span></div>
+          <div class="comp-row"><span class="comp-label">Escape Emergencia (6.3 kW/m²)</span><span class="comp-badge" id="cb-63">—</span></div>
+          <div class="comp-row"><span class="comp-label">Daño Estructural (9.45 kW/m²)</span><span class="comp-badge" id="cb-945">—</span></div>
+          <div class="comp-row"><span class="comp-label">Estado Tip (Mach)</span><span class="comp-badge" id="cb-tip">—</span></div>
+        </div>
+      </div>
+      <div class="sec">
+        <div class="sec-hd">Rosa de Vientos — Zona Envolvente</div>
+        <div class="hint" style="margin-bottom:8px">Zona de exclusión considerando todas las direcciones de viento.</div>
+        <div id="wind-rose-wrap"><canvas id="c-windrose" width="220" height="220"></canvas></div>
+        <button class="btn btn-ghost" onclick="drawWindRose()">🌀 Calcular Envolvente</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ RIGHT MONITOR ═══════════════════ -->
+<div id="monitor">
+  <div class="mon-label">Radiación Máx. en Suelo</div>
+  <div class="mon-value"><span id="m-rad">0.00</span><span class="mon-unit"> kW/m²</span></div>
+  <div class="mon-status" id="m-status">—</div>
+  <div class="divider"></div>
+  <div class="mon-label" style="margin-bottom:4px">Velocidad en Tip</div>
+  <div class="tip-row"><div class="tip-dot" id="tip-dot" style="background:var(--dim)"></div><span id="tip-txt" style="color:var(--dim)">—</span></div>
+  <div class="lf-badge"><span class="lf-lbl">Lf estimada</span><span class="lf-val" id="m-lf">— m</span></div>
+  <div class="divider"></div>
+  <div class="mon-label" style="margin-bottom:5px">Distancias de Exclusión</div>
+  <table id="dist-tbl">
+    <tr><td>Exp. continua (1.9)</td><td id="d-19">—</td></tr>
+    <tr><td>Exp. limitada (2.7)</td><td id="d-27">—</td></tr>
+    <tr><td>Límite personal (4.75)</td><td id="d-475">—</td></tr>
+    <tr><td>Escape emerg. (6.3)</td><td id="d-63">—</td></tr>
+    <tr><td>Daño estructural (9.45)</td><td id="d-945">—</td></tr>
+  </table>
+  <div class="divider"></div>
+  <div class="mon-label" style="margin-bottom:4px">Niveles API 521</div>
+  <div class="lvl-row">> 9.45 kW/m²&nbsp;Daño estructural<div class="lvl-dot" style="background:#8b0000"></div></div>
+  <div class="lvl-row">> 6.30 kW/m²&nbsp;Escape emergencia<div class="lvl-dot" style="background:#f00"></div></div>
+  <div class="lvl-row">> 4.75 kW/m²&nbsp;Límite personal<div class="lvl-dot" style="background:#f60"></div></div>
+  <div class="lvl-row">> 2.70 kW/m²&nbsp;Exp. limitada<div class="lvl-dot" style="background:#fc0"></div></div>
+  <div class="lvl-row">> 1.90 kW/m²&nbsp;Exp. continua<div class="lvl-dot" style="background:#0c4"></div></div>
+</div>
+
+<!-- ══════════════════ MODALS ══════════════════════════ -->
+<div id="overlay" onclick="closeModals()"></div>
+
+<!-- Diseño Inverso -->
+<div id="inv-modal">
+  <button class="modal-close" onclick="closeModals()">✕</button>
+  <h2>🎯 Diseño Inverso</h2>
+  <p class="sub">Calculá la altura mínima de stack para cumplir una restricción de radiación en un receptor.</p>
+  <div class="inv-grid">
+    <div class="inv-field">
+      <label>Radiación Máx. Permitida</label>
+      <input type="number" id="inv-qlim" value="1.9" step="0.1" min="0.1">
+    </div>
+    <div class="inv-field">
+      <label>Unidad</label>
+      <select id="inv-unit" style="margin-top:0">
+        <option value="kwm2">kW/m²</option>
+      </select>
+    </div>
+    <div class="inv-field">
+      <label>Distancia Receptor (m)</label>
+      <input type="number" id="inv-dist" value="100" step="10" min="10">
+    </div>
+    <div class="inv-field">
+      <label>Usar parámetros actuales</label>
+      <div style="font-size:.68rem;color:var(--dim);font-family:var(--font-mono);margin-top:8px">Caudal, Gas, F del panel</div>
+    </div>
+  </div>
+  <div class="inv-result">
+    <div class="big" id="inv-result-val">—</div>
+    <div class="sub2" id="inv-result-sub">Altura mínima de stack recomendada</div>
+  </div>
+  <button class="btn btn-green" onclick="calcInverse()">Calcular Altura Mínima</button>
+  <button class="btn btn-ghost"  onclick="applyInverse()" id="inv-apply" style="display:none">↩ Aplicar al Diseño</button>
+</div>
+
+<!-- Análisis de Sensibilidad -->
+<div id="sens-modal">
+  <button class="modal-close" onclick="closeModals()">✕</button>
+  <h2>📈 Análisis de Sensibilidad</h2>
+  <p class="sub" style="font-size:.72rem;color:var(--dim);font-family:var(--font-mono);margin-bottom:14px">Variación de radiación máxima vs. caudal de gas (±30% del valor actual)</p>
+  <div id="sens-canvas-wrap"><canvas id="c-sens" width="468" height="240"></canvas></div>
+  <div style="display:flex;gap:10px;margin-top:10px">
+    <div style="flex:1">
+      <div style="font-size:.62rem;color:var(--dim);font-family:var(--font-mono);margin-bottom:4px">PARÁMETRO</div>
+      <select id="sens-param" style="width:100%">
+        <option value="flow">Caudal (t/h)</option>
+        <option value="stackH">Altura Stack (m)</option>
+        <option value="tipD">Diámetro Tip (m)</option>
+        <option value="F">Fracción Radiante F</option>
+      </select>
+    </div>
+    <button class="btn btn-ghost" onclick="runSensitivity()" style="width:120px;margin-top:0;align-self:flex-end">▶ Calcular</button>
+  </div>
+</div>
+
+<!-- ══════════════════ CANVAS PRINCIPAL ════════════════ -->
+<canvas id="main-canvas"></canvas>
+
+<!-- Hidden canvases for PDF -->
+<canvas id="c-scene" width="380" height="260" style="display:none"></canvas>
+<canvas id="c-radar" width="400" height="400" style="display:none"></canvas>
+
+<!-- ══════════════════ HIDDEN REPORT ═══════════════════ -->
+<div id="print-wrap">
+  <div class="rh">
+    <div>
+      <div class="rh-title">Informe Técnico — Simulación de Antorcha</div>
+      <div style="font-size:11px;color:#555;margin-top:3px">API 521 · Fuente Puntual con Factor Geométrico · Wayne (1976) · Brzustowski</div>
+    </div>
+    <div class="rh-meta"><strong>Fecha:</strong> <span id="rp-date"></span><br><strong>Rev:</strong> v23</div>
+  </div>
+
+  <div class="rs">
+    <div class="rs-title">1. Parámetros de Diseño</div>
+    <div class="rgrid">
+      <table class="rtbl">
+        <tr><td>Tipo de Gas</td><td id="rp-gas"></td></tr>
+        <tr><td>Peso Molecular</td><td id="rp-mw"></td></tr>
+        <tr><td>LHV</td><td id="rp-lhv"></td></tr>
+        <tr><td>Fracción Radiante F</td><td id="rp-f"></td></tr>
+        <tr><td>Altura Stack</td><td id="rp-h"></td></tr>
+        <tr><td>Diámetro Tip</td><td id="rp-d"></td></tr>
+        <tr><td>Caudal Gas</td><td id="rp-fl"></td></tr>
+        <tr><td>Humedad Relativa</td><td id="rp-hum"></td></tr>
+        <tr><td>Temp. de Proceso</td><td id="rp-T"></td></tr>
+        <tr><td>Factor Z</td><td id="rp-Z"></td></tr>
+        <tr><td>Modelo de Llama</td><td id="rp-model"></td></tr>
+        <tr><td>Velocidad / Dir. Viento</td><td id="rp-wind"></td></tr>
+      </table>
+      <table class="rtbl">
+        <tr><td>Q Radiante Total</td><td id="rp-qrad"></td></tr>
+        <tr><td>Transmisividad τ (prom.)</td><td id="rp-tau"></td></tr>
+        <tr><td>Long. de Llama Lf</td><td id="rp-lf"></td></tr>
+        <tr><td>Densidad Gas</td><td id="rp-rho"></td></tr>
+        <tr><td>Vel. Sónica</td><td id="rp-vs"></td></tr>
+        <tr><td>Vel. Salida Tip</td><td id="rp-tv"></td></tr>
+        <tr><td>Estado Tip</td><td id="rp-ts"></td></tr>
+        <tr><td>Rad. Máx. en Suelo</td><td id="rp-rad"></td></tr>
+        <tr><td>Ubicación Máximo</td><td id="rp-loc"></td></tr>
+      </table>
+    </div>
+    <div id="rp-tipwarn" style="display:none" class="rwarn"></div>
+    <div id="rp-tipok" style="display:none" class="rok"></div>
+  </div>
+
+  <div class="rs">
+    <div class="rs-title">2. Distancias de Exclusión (Plano de Suelo)</div>
+    <table class="rtbl rtbl-api">
+      <tr><th>Nivel (kW/m²)</th><th>Consecuencia</th><th>Radio de Exclusión</th></tr>
+      <tr><td><span class="csw" style="background:#8b0000"></span>&gt; 9.45</td><td>Daño a equipos y estructuras</td><td id="rp-r945"></td></tr>
+      <tr><td><span class="csw" style="background:#f00"></span>&gt; 6.30</td><td>Requiere escape de emergencia</td><td id="rp-r63"></td></tr>
+      <tr><td><span class="csw" style="background:#f60"></span>&gt; 4.75</td><td>Límite personal (2–3 min)</td><td id="rp-r475"></td></tr>
+      <tr><td><span class="csw" style="background:#fc0"></span>&gt; 2.70</td><td>Exposición limitada</td><td id="rp-r27"></td></tr>
+      <tr><td><span class="csw" style="background:#0c4"></span>&gt; 1.90</td><td>Exposición continua permitida</td><td id="rp-r19"></td></tr>
+    </table>
+  </div>
+
+  <div class="rs" id="rp-annexc" style="display:none">
+    <div class="rs-title">Datos API 521 Annex C — Distorsión de Llama</div>
+    <div id="rp-annexc-content" class="rnotes" style="background:#f5f7fa;padding:10px;border-radius:4px;border:1px solid #ddd;font-size:12px;line-height:2"></div>
+  </div>
+
+  <div class="rs" id="rp-rec-sec" style="display:none">
+    <div class="rs-title">3. Verificación de Receptores</div>
+    <table class="rtbl rtbl-api" id="rp-rec-tbl">
+      <tr><th>Receptor</th><th>Posición</th><th>Radiación (kW/m²)</th><th>Estado API 521</th></tr>
+    </table>
+  </div>
+
+  <div class="rs">
+    <div class="rs-title" id="rp-fig-title">3. Visualización</div>
+    <div class="rgrid">
+      <div><img id="rp-img-scene" style="width:100%;border:1px solid #eee"/><div style="font-size:10px;color:#888;text-align:center;margin-top:3px;font-style:italic">Fig 1. Esquema lateral</div></div>
+      <div><img id="rp-img-radar" style="width:100%;border:1px solid #eee"/><div style="font-size:10px;color:#888;text-align:center;margin-top:3px;font-style:italic">Fig 2. Iso-curvas en planta</div></div>
+    </div>
+  </div>
+
+  <div class="rs">
+    <div class="rs-title">Notas Metodológicas</div>
+    <div class="rnotes">
+      <b>Modelo:</b> Fuente Puntual con Factor de Proyección Geométrica (API 521 §5.15.1.3): <i>q = τ · F · Q · cos(θ) / (4π · D²)</i>, donde cos(θ) = h/D.<br>
+      <b>Transmisividad:</b> Wayne (1976): τ = 0.79·(d·ΔH)^(−0.056).<br>
+      <b>Longitud de llama:</b> Brzustowski/API 521: L<sub>f</sub> = 0.00325·Q<sub>kW</sub>^0.478.<br>
+      <b>Velocidad sónica:</b> c = √(γ·Z·R·T/PM) con γ por tipo de gas.<br>
+      <b>Modelo de llama:</b> Seleccionable entre Chamberlain (1987) — recomendado para jet flames con Mach > 0.2, calcula Lf y θ acoplados — y API 521 Annex C (método normativo, Brzustowski + Tabla C.1 de distorsión por viento).<br>
+      <b>Propiedades del gas:</b> Gas real con temperatura de proceso T [K] y factor de compresibilidad Z. ρ = PM/(Z·R·T). Velocidad sónica: c = √(γ·Z·R·T/PM).
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ SCRIPTS ═════════════════════════ -->
+<script src="js/physics.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/report.js"></script>
+
+<script>
+// ── INIT ───────────────────────────────────────────────────────
+groundY=canvas.height-50; centerX=canvas.width/2+144;
+for(let i=0;i<120;i++) stars.push({x:Math.random()*canvas.width,y:Math.random()*canvas.height*.55,size:Math.random()*1.8,alpha:Math.random()*.8+.2});
+loadFromURL();
+renderCaseList();
+animate();
+</script>
+</body>
+</html>
